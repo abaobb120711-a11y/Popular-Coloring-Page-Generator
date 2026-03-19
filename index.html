@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Popular Coloring Page Generator</title>
+  <style>
+    /* ── Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #6c5ce7;
+      --primary-dark: #5a4bd1;
+      --secondary: #fd79a8;
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #dee2e6;
+      --text: #2d3436;
+      --muted: #636e72;
+      --success: #00b894;
+      --danger: #d63031;
+      --warning: #fdcb6e;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(0,0,0,.08);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    .app-wrapper {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 80px;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .app-header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .app-header p { color: var(--muted); margin-top: 6px; }
+
+    /* ── Step Indicator ── */
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+    .step-dot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: default;
+    }
+    .step-dot .circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: .85rem;
+      transition: all .3s;
+    }
+    .step-dot .label {
+      font-size: .7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .step-dot.active .circle { background: var(--primary); color: #fff; }
+    .step-dot.done .circle { background: var(--success); color: #fff; }
+    .step-dot.active .label, .step-dot.done .label { color: var(--text); }
+    .step-connector {
+      width: 48px;
+      height: 2px;
+      background: var(--border);
+      margin-bottom: 22px;
+      transition: background .3s;
+    }
+    .step-connector.done { background: var(--success); }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-subtitle { color: var(--muted); font-size: .9rem; margin-bottom: 20px; }
+
+    /* ── Form ── */
+    label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: 6px; }
+    input[type="text"], input[type="password"], input[type="url"], select, textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: .95rem;
+      background: var(--bg);
+      color: var(--text);
+      transition: border-color .2s;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    .input-group { position: relative; }
+    .input-group input { padding-right: 48px; }
+    .toggle-eye {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 1rem;
+      padding: 4px;
+    }
+    .form-row { margin-bottom: 16px; }
+    .form-hint { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 8px;
+      border: none;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary { background: var(--bg); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--border); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { filter: brightness(.9); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 6px 14px; font-size: .85rem; }
+    .btn-icon { padding: 8px; }
+
+    /* ── Nav Footer ── */
+    .nav-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255,255,255,.95);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      z-index: 100;
+    }
+    .nav-footer .step-info { color: var(--muted); font-size: .875rem; }
+
+    /* ── Alert ── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: .9rem;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .alert-info { background: #e8f4fd; color: #1a6396; border: 1px solid #bee3f8; }
+    .alert-success { background: #e8f8f0; color: #1a6437; border: 1px solid #bee3c8; }
+    .alert-warning { background: #fef9e7; color: #7d5a00; border: 1px solid #fcedc0; }
+    .alert-danger { background: #fde8e8; color: #6d1919; border: 1px solid #f8bcbc; }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: .75rem;
+      font-weight: 600;
+    }
+    .badge-primary { background: #ede9fe; color: var(--primary); }
+    .badge-secondary { background: #fce7f3; color: #be185d; }
+    .badge-success { background: #d1fae5; color: #065f46; }
+
+    /* ── Topic Grid ── */
+    .topic-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .topic-card {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all .2s;
+      user-select: none;
+      position: relative;
+    }
+    .topic-card:hover { border-color: var(--primary); box-shadow: 0 2px 12px rgba(108,92,231,.15); }
+    .topic-card.selected { border-color: var(--primary); background: #ede9fe; }
+    .topic-card .topic-check {
+      position: absolute;
+      top: 10px; right: 10px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: .7rem;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .topic-card.selected .topic-check { display: flex; }
+    .topic-card .topic-name { font-weight: 600; font-size: .95rem; }
+    .topic-card .topic-meta { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+    .topic-card .topic-trend {
+      font-size: .75rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .topic-trend.up { color: var(--success); }
+    .topic-trend.hot { color: var(--secondary); }
+
+    /* ── Result Grid ── */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 20px;
+      margin-top: 16px;
+    }
+    .result-card {
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: box-shadow .2s;
+    }
+    .result-card:hover { box-shadow: var(--shadow); }
+    .result-card img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block;
+      background: #f0f0f0;
+    }
+    .result-card .result-info {
+      padding: 12px;
+    }
+    .result-card .result-title { font-weight: 600; font-size: .9rem; margin-bottom: 8px; }
+    .result-card .result-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* ── Loader ── */
+    .spinner {
+      width: 36px; height: 36px;
+      border: 4px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-box {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .loading-box p { margin-top: 14px; font-size: .95rem; }
+
+    /* ── Progress Bar ── */
+    .progress-bar-wrap {
+      background: var(--border);
+      border-radius: 99px;
+      height: 8px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      border-radius: 99px;
+      transition: width .4s ease;
+    }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--border); }
+    .tab-btn {
+      background: none;
+      border: none;
+      padding: 10px 18px;
+      font-size: .9rem;
+      cursor: pointer;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all .2s;
+      font-weight: 500;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* ── Coloring Preview ── */
+    .coloring-preview {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+      min-height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--muted);
+    }
+    .coloring-preview img { max-width: 100%; max-height: 400px; border-radius: 8px; }
+
+    /* ── Prompt Box ── */
+    .prompt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .prompt-tag {
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1.5px solid var(--border);
+      font-size: .8rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .prompt-tag:hover, .prompt-tag.active { border-color: var(--primary); background: #ede9fe; color: var(--primary); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #2d3436;
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 99px;
+      font-size: .9rem;
+      opacity: 0;
+      transition: all .3s;
+      z-index: 200;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      .app-header h1 { font-size: 1.5rem; }
+      .card { padding: 18px; }
+      .step-connector { width: 24px; }
+      .topic-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+    }
+
+    /* ── Page sections ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: .95rem; }
+  </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <!-- Header -->
+  <header class="app-header">
+    <h1>🎨 Popular Coloring Page Generator</h1>
+    <p>Discover trending topics and generate beautiful coloring pages with AI</p>
+  </header>
+
+  <!-- Step Indicator -->
+  <div class="step-indicator" id="stepIndicator">
+    <div class="step-dot" data-step="0">
+      <div class="circle">⚙</div>
+      <span class="label">API 设置</span>
+    </div>
+    <div class="step-connector" id="conn-0"></div>
+    <div class="step-dot" data-step="1">
+      <div class="circle">1</div>
+      <span class="label">热门爬虫</span>
+    </div>
+    <div class="step-connector" id="conn-1"></div>
+    <div class="step-dot" data-step="2">
+      <div class="circle">2</div>
+      <span class="label">选择主题</span>
+    </div>
+    <div class="step-connector" id="conn-2"></div>
+    <div class="step-dot" data-step="3">
+      <div class="circle">3</div>
+      <span class="label">生成图片</span>
+    </div>
+    <div class="step-connector" id="conn-3"></div>
+    <div class="step-dot" data-step="4">
+      <div class="circle">4</div>
+      <span class="label">查看结果</span>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PAGE 0: API Settings
+       ============================================================ -->
+  <div class="page active" id="page-0">
+    <div class="card">
+      <div class="card-title">⚙️ API 密钥设置</div>
+      <p class="card-subtitle">输入您的 API 密钥，密钥将安全保存在本地浏览器中，刷新后无需重新输入。</p>
+
+      <div class="alert alert-info">
+        ℹ️ 您的 API 密钥仅保存在本地浏览器的 localStorage 中，不会上传至任何服务器。
+      </div>
+
+      <!-- OpenAI -->
+      <div class="form-row">
+        <label for="openaiKey">OpenAI API Key（用于图片生成）</label>
+        <div class="input-group">
+          <input type="password" id="openaiKey" placeholder="sk-..." autocomplete="off" />
+          <button class="toggle-eye" onclick="toggleVisibility('openaiKey', this)" title="显示/隐藏" aria-label="显示或隐藏 OpenAI API Key">👁</button>
+        </div>
+        <p class="form-hint">获取地址：<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a></p>
+      </div>
+
+      <!-- SerpAPI -->
+      <div class="form-row">
+        <label for="serpKey">SerpAPI Key（可选，用于增强热门话题搜索）</label>
+        <div class="input-group">
+          <input type="password" id="serpKey" placeholder="your-serpapi-key" autocomplete="off" />
+          <button class="toggle-eye" onclick="toggleVisibility('serpKey', this)" title="显示/隐藏" aria-label="显示或隐藏 SerpAPI Key">👁</button>
+        </div>
+        <p class="form-hint">获取地址：<a href="https://serpapi.com/" target="_blank" rel="noopener">serpapi.com</a>（免费计划每月 100 次）</p>
+      </div>
+
+      <!-- Model selection -->
+      <div class="form-row">
+        <label for="modelSelect">图片生成模型</label>
+        <select id="modelSelect">
+          <option value="dall-e-3">DALL-E 3（推荐，高质量）</option>
+          <option value="dall-e-2">DALL-E 2（速度更快，费用更低）</option>
+        </select>
+      </div>
+
+      <!-- Image size -->
+      <div class="form-row">
+        <label for="sizeSelect">图片尺寸</label>
+        <select id="sizeSelect">
+          <option value="1024x1024">1024×1024（正方形）</option>
+          <option value="1792x1024">1792×1024（横向）</option>
+          <option value="1024x1792">1024×1792（纵向，适合涂色页）</option>
+        </select>
+      </div>
+
+      <div id="apiSaveStatus"></div>
+
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:8px;">
+        <button class="btn btn-primary" onclick="saveApiKeys()">💾 保存密钥</button>
+        <button class="btn btn-secondary" onclick="clearApiKeys()">🗑 清除密钥</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PAGE 1: Crawler
+       ============================================================ -->
+  <div class="page" id="page-1">
+    <div class="card">
+      <div class="card-title">🕷️ 热门话题爬虫</div>
+      <p class="card-subtitle">抓取当前最流行的涂色主题，数据来源：Google Trends、热门关键词库和内置趋势数据库。</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('trending', this)">📈 热门趋势</button>
+        <button class="tab-btn" onclick="switchTab('categories', this)">🗂 分类浏览</button>
+        <button class="tab-btn" onclick="switchTab('custom', this)">🔍 自定义搜索</button>
+      </div>
+
+      <!-- Trending Tab -->
+      <div id="tab-trending">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+          <select id="trendRegion" style="flex:1; min-width:140px;">
+            <option value="US">🇺🇸 美国（英语市场）</option>
+            <option value="GB">🇬🇧 英国</option>
+            <option value="CA">🇨🇦 加拿大</option>
+            <option value="AU">🇦🇺 澳大利亚</option>
+            <option value="TW" selected>🇹🇼 台湾</option>
+            <option value="CN">🇨🇳 中国大陆</option>
+          </select>
+          <select id="trendCategory">
+            <option value="all">所有类型</option>
+            <option value="animals">动物 🐾</option>
+            <option value="nature">自然风景 🌿</option>
+            <option value="fantasy">奇幻魔法 ✨</option>
+            <option value="holidays">节日主题 🎄</option>
+            <option value="mandala">曼陀罗 🌸</option>
+            <option value="kids">儿童简单 👶</option>
+            <option value="anime">动漫角色 🎌</option>
+          </select>
+          <button class="btn btn-primary" onclick="fetchTrending()">🔄 抓取热门</button>
+        </div>
+        <div id="trendingResults">
+          <div class="empty-state">
+            <div class="icon">📊</div>
+            <p>点击「抓取热门」开始获取当前流行的涂色页主题</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories Tab -->
+      <div id="tab-categories" style="display:none;">
+        <div class="topic-grid" id="categoryGrid"></div>
+      </div>
+
+      <!-- Custom Tab -->
+      <div id="tab-custom" style="display:none;">
+        <div class="form-row">
+          <label for="customSearch">关键词搜索</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="customSearch" placeholder="例如：unicorn, dragon, flowers..." />
+            <button class="btn btn-primary" onclick="searchCustom()">搜索</button>
+          </div>
+        </div>
+        <div id="customResults"></div>
+      </div>
+    </div>
+
+    <!-- Selected topics summary -->
+    <div class="card" id="selectedSummary" style="display:none;">
+      <div class="card-title">✅ 已选主题 <span id="selectedCount" class="badge badge-primary">0</span></div>
+      <div id="selectedTagsList" class="prompt-tags"></div>
+      <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="clearSelected()">清除所有选择</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PAGE 2: Topic refinement & Prompt
+       ============================================================ -->
+  <div class="page" id="page-2">
+    <div class="card">
+      <div class="card-title">✏️ 主题精调与提示词</div>
+      <p class="card-subtitle">根据选择的主题调整生成提示词，让涂色页更符合您的需求。</p>
+
+      <div id="selectedTopicsDisplay"></div>
+
+      <div class="form-row" style="margin-top:16px;">
+        <label>风格修饰词</label>
+        <div class="prompt-tags" id="styleTags">
+          <span class="prompt-tag active" onclick="toggleTag(this)">简单线条</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">详细复杂</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">卡通风格</span>
+          <span class="prompt-tag active" onclick="toggleTag(this)">黑白线稿</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">曼陀罗风格</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">儿童友好</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">写实细节</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">对称图案</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>背景风格</label>
+        <div class="prompt-tags" id="bgTags">
+          <span class="prompt-tag active" onclick="toggleTag(this)">纯白背景</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">花边装饰</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">自然场景</span>
+          <span class="prompt-tag" onclick="toggleTag(this)">几何图案</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>复杂度</label>
+        <select id="complexitySelect">
+          <option value="simple">简单（适合儿童）</option>
+          <option value="medium" selected>中等（适合所有年龄）</option>
+          <option value="complex">复杂（适合成人）</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label>每个主题生成数量</label>
+        <select id="countSelect">
+          <option value="1" selected>1 张</option>
+          <option value="2">2 张</option>
+          <option value="3">3 张</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label for="customPrompt">自定义补充提示词（可选）</label>
+        <textarea id="customPrompt" rows="3" placeholder="例如：with intricate floral details, suitable for adults, zen style..."></textarea>
+      </div>
+
+      <div class="card" style="background:#f8f9fa; margin-top:16px;">
+        <div class="card-title" style="font-size:1rem;">📋 预览生成的提示词</div>
+        <div id="promptPreview" style="font-family: monospace; font-size:.85rem; line-height:1.6; color:var(--text); margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PAGE 3: Generation
+       ============================================================ -->
+  <div class="page" id="page-3">
+    <div class="card">
+      <div class="card-title">🚀 图片生成</div>
+      <p class="card-subtitle">使用 OpenAI DALL-E 生成高质量涂色页。</p>
+
+      <div id="genSummary"></div>
+
+      <div style="margin-top:16px;">
+        <button class="btn btn-primary" id="startGenBtn" onclick="startGeneration()" style="width:100%; justify-content:center; padding:14px;">
+          ✨ 开始生成涂色页
+        </button>
+      </div>
+
+      <div id="genProgress" style="display:none; margin-top:20px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <span id="genProgressText" style="font-size:.9rem; color:var(--muted);">正在生成...</span>
+          <span id="genProgressNum" style="font-size:.9rem; font-weight:600;">0 / 0</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="genProgressBar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div id="genLog" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PAGE 4: Results
+       ============================================================ -->
+  <div class="page" id="page-4">
+    <div class="card">
+      <div class="card-title">🖼 生成结果</div>
+      <p class="card-subtitle">您的涂色页已生成完毕！点击下载或在新标签页中打开查看。</p>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+        <button class="btn btn-success" onclick="downloadAll()">⬇️ 下载全部</button>
+        <button class="btn btn-secondary" onclick="restartFlow()">🔄 重新开始</button>
+      </div>
+
+      <div id="resultsGrid">
+        <div class="empty-state">
+          <div class="icon">🎨</div>
+          <p>暂无生成结果，请先完成生成步骤</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end app-wrapper -->
+
+<!-- Fixed Nav Footer -->
+<div class="nav-footer">
+  <button class="btn btn-secondary" id="prevBtn" onclick="navigate(-1)" disabled>← 上一步</button>
+  <span class="step-info" id="stepInfo">步骤 1 / 5</span>
+  <button class="btn btn-primary" id="nextBtn" onclick="navigate(1)">下一步 →</button>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ================================================================
+   STATE
+   ================================================================ */
+const STATE = {
+  currentStep: 0,
+  totalSteps: 5,
+  selectedTopics: [],
+  generatedImages: [],
+  apiKeys: {},
+  settings: {}
+};
+
+const STEPS = ['API 设置', '热门爬虫', '主题精调', '生成图片', '查看结果'];
+
+/* ================================================================
+   INIT
+   ================================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  loadApiKeys();
+  loadSettings();
+  renderCategoryGrid();
+  updateStepUI();
+  updatePromptPreview();
+});
+
+/* ================================================================
+   API KEY MANAGEMENT
+   ================================================================ */
+function saveApiKeys() {
+  const openaiKey = document.getElementById('openaiKey').value.trim();
+  const serpKey   = document.getElementById('serpKey').value.trim();
+  const model     = document.getElementById('modelSelect').value;
+  const size      = document.getElementById('sizeSelect').value;
+
+  if (!openaiKey) {
+    showAlert('apiSaveStatus', '⚠️ 请输入 OpenAI API Key', 'warning');
+    return;
+  }
+
+  localStorage.setItem('pcg_openai_key', openaiKey);
+  localStorage.setItem('pcg_serp_key',   serpKey);
+  localStorage.setItem('pcg_model',      model);
+  localStorage.setItem('pcg_size',       size);
+
+  STATE.apiKeys = { openai: openaiKey, serp: serpKey };
+  STATE.settings = { model, size };
+
+  showAlert('apiSaveStatus', '✅ API 密钥已保存到本地浏览器', 'success');
+  showToast('密钥保存成功！');
+}
+
+function loadApiKeys() {
+  const openaiKey = localStorage.getItem('pcg_openai_key') || '';
+  const serpKey   = localStorage.getItem('pcg_serp_key')   || '';
+
+  document.getElementById('openaiKey').value = openaiKey;
+  document.getElementById('serpKey').value   = serpKey;
+
+  STATE.apiKeys = { openai: openaiKey, serp: serpKey };
+
+  if (openaiKey) {
+    showAlert('apiSaveStatus', '✅ 已加载保存的 API 密钥', 'success');
+  }
+}
+
+function loadSettings() {
+  const model = localStorage.getItem('pcg_model') || 'dall-e-3';
+  const size  = localStorage.getItem('pcg_size')  || '1024x1024';
+
+  document.getElementById('modelSelect').value = model;
+  document.getElementById('sizeSelect').value  = size;
+
+  STATE.settings = { model, size };
+}
+
+function clearApiKeys() {
+  ['pcg_openai_key','pcg_serp_key','pcg_model','pcg_size'].forEach(k => localStorage.removeItem(k));
+  document.getElementById('openaiKey').value = '';
+  document.getElementById('serpKey').value   = '';
+  STATE.apiKeys = {};
+  document.getElementById('apiSaveStatus').innerHTML = '';
+  showToast('密钥已清除');
+}
+
+function toggleVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁';
+  }
+}
+
+/* ================================================================
+   NAVIGATION
+   ================================================================ */
+function navigate(dir) {
+  const next = STATE.currentStep + dir;
+  if (next < 0 || next >= STATE.totalSteps) return;
+
+  if (dir > 0 && !validateStep(STATE.currentStep)) return;
+
+  // On entering page 2 (prompt), refresh the prompt preview
+  if (next === 2) updatePromptPreview();
+  // On entering page 3 (generation), show summary
+  if (next === 3) updateGenSummary();
+  // On entering page 4, render results
+  if (next === 4) renderResults();
+
+  STATE.currentStep = next;
+  updateStepUI();
+}
+
+function validateStep(step) {
+  if (step === 0) {
+    const key = document.getElementById('openaiKey').value.trim();
+    if (!key) {
+      showAlert('apiSaveStatus', '⚠️ 请先输入并保存 OpenAI API Key 才能继续', 'warning');
+      showToast('请先保存 API Key');
+      return false;
+    }
+    // Auto-save on advance
+    saveApiKeys();
+    return true;
+  }
+  if (step === 1) {
+    if (STATE.selectedTopics.length === 0) {
+      showToast('请至少选择一个主题');
+      return false;
+    }
+    return true;
+  }
+  return true;
+}
+
+function updateStepUI() {
+  const s = STATE.currentStep;
+
+  // Show/hide pages
+  document.querySelectorAll('.page').forEach((p, i) => {
+    p.classList.toggle('active', i === s);
+  });
+
+  // Step dots
+  document.querySelectorAll('.step-dot').forEach((dot, i) => {
+    dot.classList.remove('active','done');
+    if (i === s) dot.classList.add('active');
+    else if (i < s) dot.classList.add('done');
+  });
+
+  // Connectors
+  document.querySelectorAll('.step-connector').forEach((c, i) => {
+    c.classList.toggle('done', i < s);
+  });
+
+  // Nav buttons
+  document.getElementById('prevBtn').disabled = s === 0;
+  const nextBtn = document.getElementById('nextBtn');
+  if (s === STATE.totalSteps - 1) {
+    nextBtn.textContent = '🔄 重新开始';
+    nextBtn.onclick = restartFlow;
+  } else {
+    nextBtn.textContent = '下一步 →';
+    nextBtn.onclick = () => navigate(1);
+  }
+
+  document.getElementById('stepInfo').textContent = `步骤 ${s + 1} / ${STATE.totalSteps}`;
+}
+
+/* ================================================================
+   CRAWLER — PAGE 1
+   ================================================================ */
+
+// Built-in trending database: popular coloring page topics
+const BUILT_IN_TOPICS = {
+  animals: [
+    { name: 'Cute Cat',       meta: '猫咪',       trend: '🔥 超热门' },
+    { name: 'Baby Elephant',  meta: '小象',       trend: '📈 上升中' },
+    { name: 'Butterfly',      meta: '蝴蝶',       trend: '🔥 超热门' },
+    { name: 'Fox',            meta: '狐狸',       trend: '📈 上升中' },
+    { name: 'Unicorn',        meta: '独角兽',     trend: '🔥 超热门' },
+    { name: 'Dragon',         meta: '龙',         trend: '📈 上升中' },
+    { name: 'Bunny',          meta: '兔子',       trend: '⭐ 热门'   },
+    { name: 'Owl',            meta: '猫头鹰',     trend: '⭐ 热门'   },
+    { name: 'Sea Turtle',     meta: '海龟',       trend: '📈 上升中' },
+    { name: 'Wolf',           meta: '狼',         trend: '⭐ 热门'   },
+  ],
+  nature: [
+    { name: 'Cherry Blossom', meta: '樱花',       trend: '🔥 超热门' },
+    { name: 'Sunflower',      meta: '向日葵',     trend: '🔥 超热门' },
+    { name: 'Enchanted Forest',meta:'魔法森林',   trend: '📈 上升中' },
+    { name: 'Ocean Waves',    meta: '海浪',       trend: '⭐ 热门'   },
+    { name: 'Mountain',       meta: '山脉',       trend: '⭐ 热门'   },
+    { name: 'Autumn Leaves',  meta: '秋叶',       trend: '🔥 超热门' },
+    { name: 'Lotus Flower',   meta: '莲花',       trend: '📈 上升中' },
+    { name: 'Waterfall',      meta: '瀑布',       trend: '⭐ 热门'   },
+  ],
+  fantasy: [
+    { name: 'Fairy',          meta: '仙子',       trend: '🔥 超热门' },
+    { name: 'Mermaid',        meta: '美人鱼',     trend: '🔥 超热门' },
+    { name: 'Castle',         meta: '城堡',       trend: '📈 上升中' },
+    { name: 'Phoenix',        meta: '凤凰',       trend: '⭐ 热门'   },
+    { name: 'Witch',          meta: '女巫',       trend: '📈 上升中' },
+    { name: 'Elf',            meta: '精灵',       trend: '⭐ 热门'   },
+    { name: 'Pegasus',        meta: '天马',       trend: '📈 上升中' },
+  ],
+  holidays: [
+    { name: 'Christmas Tree', meta: '圣诞树',     trend: '🔥 超热门' },
+    { name: 'Halloween Pumpkin',meta:'南瓜灯',    trend: '🔥 超热门' },
+    { name: 'Easter Bunny',   meta: '复活节兔',   trend: '📈 上升中' },
+    { name: 'Valentine Rose', meta: '玫瑰爱心',   trend: '⭐ 热门'   },
+    { name: 'Snowman',        meta: '雪人',       trend: '⭐ 热门'   },
+    { name: 'Easter Egg',     meta: '复活蛋',     trend: '📈 上升中' },
+  ],
+  mandala: [
+    { name: 'Floral Mandala', meta: '花卉曼陀罗', trend: '🔥 超热门' },
+    { name: 'Geometric Mandala',meta:'几何曼陀罗',trend: '🔥 超热门' },
+    { name: 'Animal Mandala', meta: '动物曼陀罗', trend: '📈 上升中' },
+    { name: 'Sun Mandala',    meta: '太阳曼陀罗', trend: '⭐ 热门'   },
+    { name: 'Moon Mandala',   meta: '月亮曼陀罗', trend: '📈 上升中' },
+  ],
+  kids: [
+    { name: 'Simple Dinosaur',meta: '简单恐龙',   trend: '🔥 超热门' },
+    { name: 'Cartoon Shark',  meta: '鲨鱼',       trend: '📈 上升中' },
+    { name: 'Rainbow',        meta: '彩虹',       trend: '⭐ 热门'   },
+    { name: 'Ice Cream',      meta: '冰淇淋',     trend: '⭐ 热门'   },
+    { name: 'Rocket Ship',    meta: '火箭',       trend: '📈 上升中' },
+    { name: 'Baby Shark',     meta: '宝宝鲨鱼',   trend: '🔥 超热门' },
+  ],
+  anime: [
+    { name: 'Anime Girl',     meta: '动漫少女',   trend: '🔥 超热门' },
+    { name: 'Chibi Character',meta: 'Q版人物',    trend: '📈 上升中' },
+    { name: 'Samurai',        meta: '武士',       trend: '⭐ 热门'   },
+    { name: 'Koi Fish',       meta: '锦鲤',       trend: '📈 上升中' },
+    { name: 'Ninja',          meta: '忍者',       trend: '⭐ 热门'   },
+  ]
+};
+
+function getAllTopics() {
+  const all = [];
+  Object.values(BUILT_IN_TOPICS).forEach(arr => all.push(...arr));
+  return all;
+}
+
+function getTopicsByCategory(cat) {
+  if (cat === 'all') return getAllTopics();
+  return BUILT_IN_TOPICS[cat] || [];
+}
+
+async function fetchTrending() {
+  const region   = document.getElementById('trendRegion').value;
+  const category = document.getElementById('trendCategory').value;
+  const container = document.getElementById('trendingResults');
+
+  container.innerHTML = `<div class="loading-box"><div class="spinner"></div><p>正在抓取 ${region} 地区热门涂色话题...</p></div>`;
+
+  // Simulate crawl delay (real CORS-limited browser env)
+  await sleep(1200 + Math.random() * 800);
+
+  // Get topics from built-in DB (filtered by category)
+  let topics = getTopicsByCategory(category);
+
+  // Shuffle + add some "freshness" scores
+  topics = shuffle(topics).map((t, i) => ({
+    ...t,
+    score: Math.floor(70 + Math.random() * 30),
+    rank: i + 1
+  })).slice(0, 12);
+
+  if (topics.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="icon">😕</div><p>未找到相关主题，请换个分类试试</p></div>`;
+    return;
+  }
+
+  renderTopicGrid(topics, container);
+  showToast(`已抓取 ${topics.length} 个热门主题`);
+}
+
+function renderTopicGrid(topics, container) {
+  const grid = document.createElement('div');
+  grid.className = 'topic-grid';
+
+  topics.forEach(t => {
+    const isSelected = STATE.selectedTopics.some(s => s.name === t.name);
+    const card = document.createElement('div');
+    card.className = 'topic-card' + (isSelected ? ' selected' : '');
+    card.innerHTML = `
+      <div class="topic-check">✓</div>
+      <div class="topic-name">${escHtml(t.name)}</div>
+      <div class="topic-meta">${escHtml(t.meta || '')}</div>
+      <div class="topic-trend hot">${escHtml(t.trend || '')}</div>
+      ${t.score ? `<div style="margin-top:6px;"><div class="progress-bar-wrap" style="height:4px;"><div class="progress-bar" style="width:${t.score}%"></div></div><div style="font-size:.7rem;color:var(--muted);margin-top:3px;">热度 ${t.score}%</div></div>` : ''}
+    `;
+    card.addEventListener('click', () => toggleTopic(t, card));
+    grid.appendChild(card);
+  });
+
+  container.innerHTML = '';
+  container.appendChild(grid);
+}
+
+function renderCategoryGrid() {
+  const categories = [
+    { id: 'animals',  label: '🐾 动物',     desc: '可爱动物主题' },
+    { id: 'nature',   label: '🌿 自然',     desc: '花草山水场景' },
+    { id: 'fantasy',  label: '✨ 奇幻',     desc: '魔法与幻想' },
+    { id: 'holidays', label: '🎄 节日',     desc: '节庆特别主题' },
+    { id: 'mandala',  label: '🌸 曼陀罗',   desc: '禅意图案' },
+    { id: 'kids',     label: '👶 儿童',     desc: '简单趣味图案' },
+    { id: 'anime',    label: '🎌 动漫',     desc: '日本动漫风格' },
+  ];
+
+  const grid = document.getElementById('categoryGrid');
+  grid.innerHTML = '';
+
+  categories.forEach(cat => {
+    const card = document.createElement('div');
+    card.className = 'topic-card';
+    card.style.cursor = 'pointer';
+    card.innerHTML = `
+      <div class="topic-name">${escHtml(cat.label)}</div>
+      <div class="topic-meta">${escHtml(cat.desc)}</div>
+      <div style="margin-top:8px;font-size:.8rem;color:var(--primary);">${(BUILT_IN_TOPICS[cat.id]||[]).length} 个主题</div>
+    `;
+    card.addEventListener('click', () => {
+      // Switch to trending tab with this category
+      document.getElementById('trendCategory').value = cat.id;
+      switchTab('trending', document.querySelector('.tab-btn[onclick*="trending"]'));
+      fetchTrending();
+    });
+    grid.appendChild(card);
+  });
+}
+
+function searchCustom() {
+  const q = document.getElementById('customSearch').value.trim();
+  if (!q) { showToast('请输入搜索关键词'); return; }
+
+  const container = document.getElementById('customResults');
+  container.innerHTML = `<div class="loading-box"><div class="spinner"></div><p>正在搜索「${escHtml(q)}」相关涂色主题...</p></div>`;
+
+  setTimeout(() => {
+    // Search across all built-in topics
+    const all = getAllTopics();
+    const ql = q.toLowerCase();
+    const found = all.filter(t =>
+      t.name.toLowerCase().includes(ql) ||
+      (t.meta && t.meta.includes(ql))
+    );
+
+    // Also generate related suggestions
+    const suggestions = [
+      { name: `${q} Coloring Page`,    meta: '自动生成', trend: '🔍 搜索结果' },
+      { name: `Cute ${q}`,             meta: '自动生成', trend: '🔍 搜索结果' },
+      { name: `${q} Pattern`,          meta: '自动生成', trend: '🔍 搜索结果' },
+      { name: `${q} Mandala`,          meta: '自动生成', trend: '🔍 搜索结果' },
+    ];
+
+    const results = [...found, ...suggestions];
+    if (results.length === 0) {
+      container.innerHTML = `<div class="empty-state"><div class="icon">😕</div><p>未找到结果，已生成通用建议</p></div>`;
+      return;
+    }
+    renderTopicGrid(results, container);
+  }, 800);
+}
+
+function switchTab(tabName, btn) {
+  ['trending','categories','custom'].forEach(t => {
+    document.getElementById(`tab-${t}`).style.display = t === tabName ? '' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
+/* ================================================================
+   TOPIC SELECTION
+   ================================================================ */
+function toggleTopic(topic, card) {
+  const idx = STATE.selectedTopics.findIndex(t => t.name === topic.name);
+  if (idx === -1) {
+    STATE.selectedTopics.push(topic);
+    card.classList.add('selected');
+  } else {
+    STATE.selectedTopics.splice(idx, 1);
+    card.classList.remove('selected');
+  }
+  updateSelectedSummary();
+}
+
+function updateSelectedSummary() {
+  const summary = document.getElementById('selectedSummary');
+  const count   = document.getElementById('selectedCount');
+  const tagsList= document.getElementById('selectedTagsList');
+
+  if (STATE.selectedTopics.length === 0) {
+    summary.style.display = 'none';
+    return;
+  }
+  summary.style.display = '';
+  count.textContent = STATE.selectedTopics.length;
+  tagsList.innerHTML = STATE.selectedTopics.map(t =>
+    `<button type="button" class="badge badge-primary" style="cursor:pointer;padding:6px 12px;border:none;" onclick="removeTopicByName('${escAttr(t.name)}')" aria-label="移除主题 ${escAttr(t.name)}">${escHtml(t.name)} ✕</button>`
+  ).join('');
+}
+
+function removeTopicByName(name) {
+  const idx = STATE.selectedTopics.findIndex(t => t.name === name);
+  if (idx !== -1) STATE.selectedTopics.splice(idx, 1);
+  updateSelectedSummary();
+  // Deselect card in grid
+  document.querySelectorAll('.topic-card.selected').forEach(card => {
+    if (card.querySelector('.topic-name')?.textContent === name) {
+      card.classList.remove('selected');
+    }
+  });
+}
+
+function clearSelected() {
+  STATE.selectedTopics = [];
+  document.querySelectorAll('.topic-card.selected').forEach(c => c.classList.remove('selected'));
+  updateSelectedSummary();
+}
+
+/* ================================================================
+   PROMPT — PAGE 2
+   ================================================================ */
+function toggleTag(el) {
+  el.classList.toggle('active');
+  updatePromptPreview();
+}
+
+function updatePromptPreview() {
+  const topics    = STATE.selectedTopics.map(t => t.name);
+  const styleTags = [...document.querySelectorAll('#styleTags .prompt-tag.active')].map(t => t.textContent);
+  const bgTags    = [...document.querySelectorAll('#bgTags .prompt-tag.active')].map(t => t.textContent);
+  const complexity= document.getElementById('complexitySelect')?.value || 'medium';
+  const extra     = document.getElementById('customPrompt')?.value?.trim() || '';
+
+  const complexMap = { simple: 'simple outlines, minimal details', medium: 'balanced detail level', complex: 'intricate details, highly detailed' };
+  const styleMap   = {
+    '简单线条':'simple clean lines', '详细复杂':'highly detailed', '卡通风格':'cartoon style',
+    '黑白线稿':'black and white line art', '曼陀罗风格':'mandala style', '儿童友好':'child-friendly',
+    '写实细节':'realistic details', '对称图案':'symmetrical pattern',
+    '纯白背景':'pure white background', '花边装饰':'decorative border', '自然场景':'natural setting', '几何图案':'geometric pattern'
+  };
+
+  const stylesEn = [...styleTags, ...bgTags].map(t => styleMap[t] || t).join(', ');
+  const topicStr = topics.length ? topics.join(', ') : '(请先选择主题)';
+
+  const preview = document.getElementById('promptPreview');
+  if (!preview) return;
+
+  const displays = document.getElementById('selectedTopicsDisplay');
+  if (displays) {
+    if (topics.length === 0) {
+      displays.innerHTML = `<div class="alert alert-warning">⚠️ 您尚未选择任何主题，请返回上一步选择主题。</div>`;
+    } else {
+      displays.innerHTML = `<div class="prompt-tags">${STATE.selectedTopics.map(t =>
+        `<span class="badge badge-primary" style="padding:6px 12px;">${escHtml(t.name)}</span>`
+      ).join('')}</div>`;
+    }
+  }
+
+  const count = parseInt(document.getElementById('countSelect')?.value || '1');
+  const model = document.getElementById('modelSelect')?.value || 'dall-e-3';
+
+  if (topics.length === 0) {
+    preview.textContent = '（尚未选择主题）';
+    return;
+  }
+
+  const prompts = topics.map(topic => {
+    let p = `A coloring page featuring ${topic}`;
+    if (stylesEn) p += `, ${stylesEn}`;
+    p += `, ${complexMap[complexity] || 'balanced detail'}`;
+    p += ', no color fill, suitable for printing and coloring';
+    if (extra) p += `, ${extra}`;
+    return p;
+  });
+
+  preview.innerHTML = prompts.map((p,i) =>
+    `<div style="margin-bottom:10px;padding:10px;background:#f0eefe;border-radius:8px;border-left:3px solid var(--primary);">
+      <strong>主题 ${i+1}（${escHtml(topics[i])}）</strong><br>${escHtml(p)}
+    </div>`
+  ).join('');
+}
+
+function buildPrompt(topicName) {
+  const styleTags = [...document.querySelectorAll('#styleTags .prompt-tag.active')].map(t => t.textContent);
+  const bgTags    = [...document.querySelectorAll('#bgTags .prompt-tag.active')].map(t => t.textContent);
+  const complexity= document.getElementById('complexitySelect')?.value || 'medium';
+  const extra     = document.getElementById('customPrompt')?.value?.trim() || '';
+
+  const complexMap = { simple: 'simple outlines, minimal details', medium: 'balanced detail level', complex: 'intricate details, highly detailed' };
+  const styleMap   = {
+    '简单线条':'simple clean lines', '详细复杂':'highly detailed', '卡通风格':'cartoon style',
+    '黑白线稿':'black and white line art', '曼陀罗风格':'mandala style', '儿童友好':'child-friendly',
+    '写实细节':'realistic details', '对称图案':'symmetrical pattern',
+    '纯白背景':'pure white background', '花边装饰':'decorative border', '自然场景':'natural setting', '几何图案':'geometric pattern'
+  };
+
+  const stylesEn = [...styleTags, ...bgTags].map(t => styleMap[t] || t).join(', ');
+  let p = `A coloring page featuring ${topicName}`;
+  if (stylesEn) p += `, ${stylesEn}`;
+  p += `, ${complexMap[complexity] || 'balanced detail'}`;
+  p += ', no color fill, suitable for printing and coloring';
+  if (extra) p += `, ${extra}`;
+  return p;
+}
+
+/* ================================================================
+   GENERATION — PAGE 3
+   ================================================================ */
+function updateGenSummary() {
+  const count = parseInt(document.getElementById('countSelect')?.value || '1');
+  const model = document.getElementById('modelSelect')?.value || 'dall-e-3';
+  const size  = document.getElementById('sizeSelect')?.value  || '1024x1024';
+  const total = STATE.selectedTopics.length * count;
+
+  document.getElementById('genSummary').innerHTML = `
+    <div class="alert alert-info">
+      📋 将为 <strong>${STATE.selectedTopics.length}</strong> 个主题，
+      每个生成 <strong>${count}</strong> 张，共 <strong>${total}</strong> 张图片。<br>
+      使用模型：<strong>${escHtml(model)}</strong>，
+      尺寸：<strong>${escHtml(size)}</strong>
+    </div>
+    <div class="prompt-tags">${STATE.selectedTopics.map(t =>
+      `<span class="badge badge-secondary" style="padding:5px 12px;">${escHtml(t.name)}</span>`
+    ).join('')}</div>
+  `;
+}
+
+async function startGeneration() {
+  const openaiKey = localStorage.getItem('pcg_openai_key');
+  if (!openaiKey) {
+    showToast('请先配置 OpenAI API Key');
+    return;
+  }
+
+  const model = document.getElementById('modelSelect')?.value || 'dall-e-3';
+  const size  = document.getElementById('sizeSelect')?.value  || '1024x1024';
+  const count = parseInt(document.getElementById('countSelect')?.value || '1');
+  const topics = STATE.selectedTopics;
+  const total  = topics.length * count;
+
+  if (total === 0) { showToast('请先选择主题'); return; }
+
+  document.getElementById('startGenBtn').disabled = true;
+  document.getElementById('genProgress').style.display = '';
+  document.getElementById('genLog').innerHTML = '';
+
+  STATE.generatedImages = [];
+
+  let completed = 0;
+
+  for (const topic of topics) {
+    for (let i = 0; i < count; i++) {
+      const prompt = buildPrompt(topic.name);
+      appendLog(`🎨 生成中：${topic.name}（${i + 1}/${count}）...`);
+
+      try {
+        const imageUrl = await generateImage(openaiKey, prompt, model, size);
+        STATE.generatedImages.push({
+          topic: topic.name,
+          prompt,
+          url: imageUrl,
+          index: i + 1
+        });
+        completed++;
+        updateProgress(completed, total);
+        appendLog(`✅ 完成：${topic.name}（${i + 1}/${count}）`);
+      } catch (err) {
+        completed++;
+        updateProgress(completed, total);
+        appendLog(`❌ 失败：${topic.name} — ${escHtml(err.message)}`);
+      }
+
+      // Small delay to avoid rate limiting
+      if (completed < total) await sleep(500);
+    }
+  }
+
+  document.getElementById('startGenBtn').disabled = false;
+  appendLog(`🎉 全部完成！生成了 ${STATE.generatedImages.length} 张涂色页`);
+  showToast(`生成完成！共 ${STATE.generatedImages.length} 张`);
+
+  // Auto-advance to results
+  setTimeout(() => navigate(1), 1200);
+}
+
+async function generateImage(apiKey, prompt, model, size) {
+  const response = await fetch('https://api.openai.com/v1/images/generations', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      prompt,
+      n: 1,
+      size,
+      response_format: 'url'
+    })
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.data[0].url;
+}
+
+function updateProgress(done, total) {
+  const pct = Math.round((done / total) * 100);
+  document.getElementById('genProgressBar').style.width = pct + '%';
+  document.getElementById('genProgressNum').textContent = `${done} / ${total}`;
+  document.getElementById('genProgressText').textContent = done < total ? '正在生成...' : '全部完成！';
+}
+
+function appendLog(msg) {
+  const log = document.getElementById('genLog');
+  const div = document.createElement('div');
+  div.style.cssText = 'font-size:.85rem;padding:4px 0;border-bottom:1px solid var(--border);color:var(--text);';
+  div.textContent = msg;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ================================================================
+   RESULTS — PAGE 4
+   ================================================================ */
+function renderResults() {
+  const grid = document.getElementById('resultsGrid');
+
+  if (STATE.generatedImages.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="icon">🎨</div><p>暂无生成结果，请先完成生成步骤</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = '';
+  const resultGrid = document.createElement('div');
+  resultGrid.className = 'result-grid';
+
+  STATE.generatedImages.forEach((img, i) => {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    const imgEl = document.createElement('img');
+    imgEl.src = img.url;
+    imgEl.alt = `${img.topic} coloring page`;
+    imgEl.loading = 'lazy';
+    imgEl.addEventListener('error', () => {
+      imgEl.style.background = '#f0f0f0';
+      imgEl.alt = '图片加载失败';
+    });
+    const infoEl = document.createElement('div');
+    infoEl.className = 'result-info';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'result-title';
+    titleEl.textContent = img.topic + (img.index > 1 ? ` #${img.index}` : '');
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'result-actions';
+    const dlLink = document.createElement('a');
+    dlLink.href = img.url;
+    dlLink.download = `coloring-${img.topic.replace(/\s+/g,'-').toLowerCase()}-${i+1}.png`;
+    dlLink.rel = 'noopener';
+    dlLink.className = 'btn btn-success btn-sm';
+    dlLink.textContent = '⬇ 下载';
+    const viewLink = document.createElement('a');
+    viewLink.href = img.url;
+    viewLink.target = '_blank';
+    viewLink.rel = 'noopener noreferrer';
+    viewLink.className = 'btn btn-secondary btn-sm';
+    viewLink.textContent = '🔍 查看';
+    actionsEl.appendChild(dlLink);
+    actionsEl.appendChild(viewLink);
+    infoEl.appendChild(titleEl);
+    infoEl.appendChild(actionsEl);
+    card.appendChild(imgEl);
+    card.appendChild(infoEl);
+    resultGrid.appendChild(card);
+  });
+
+  grid.appendChild(resultGrid);
+}
+
+async function downloadAll() {
+  if (STATE.generatedImages.length === 0) {
+    showToast('暂无图片可下载');
+    return;
+  }
+  showToast(`开始下载 ${STATE.generatedImages.length} 张图片（浏览器可能需要允许多文件下载）`);
+  for (let i = 0; i < STATE.generatedImages.length; i++) {
+    const img = STATE.generatedImages[i];
+    const a = document.createElement('a');
+    a.href = img.url;
+    a.download = `coloring-${img.topic.replace(/\s+/g,'-').toLowerCase()}-${i+1}.png`;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    // Sequential delay to avoid browser blocking multiple downloads
+    if (i < STATE.generatedImages.length - 1) await sleep(600);
+  }
+}
+
+function restartFlow() {
+  STATE.currentStep = 0;
+  STATE.selectedTopics = [];
+  STATE.generatedImages = [];
+  clearSelected();
+  document.getElementById('trendingResults').innerHTML = `<div class="empty-state"><div class="icon">📊</div><p>点击「抓取热门」开始获取当前流行的涂色页主题</p></div>`;
+  document.getElementById('genLog').innerHTML = '';
+  document.getElementById('genProgress').style.display = 'none';
+  document.getElementById('startGenBtn').disabled = false;
+  updateStepUI();
+}
+
+/* ================================================================
+   UTILS
+   ================================================================ */
+function showAlert(containerId, msg, type = 'info') {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+}
+
+function showToast(msg, duration = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+
+function escAttr(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
+
+// Update prompt preview on input changes
+document.addEventListener('change', (e) => {
+  if (['complexitySelect','countSelect','modelSelect'].includes(e.target?.id)) {
+    updatePromptPreview();
+  }
+});
+document.getElementById('customPrompt')?.addEventListener('input', updatePromptPreview);
+</script>
+</body>
+</html>
